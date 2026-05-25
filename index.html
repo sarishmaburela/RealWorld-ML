@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Real-World Data Science Lab</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --bg: #0b0c0f;
+  --surface: #111318;
+  --surface2: #181b22;
+  --border: #1f2330;
+  --border2: #2a2f40;
+  --text: #dde3f0;
+  --muted: #5a6480;
+  --dim: #363d52;
+
+  /* Domain colors */
+  --fin: #f0b429;
+  --fin-dim: #f0b42920;
+  --fin-mid: #f0b42940;
+  --health: #2dd4bf;
+  --health-dim: #2dd4bf20;
+  --health-mid: #2dd4bf40;
+  --retail: #f97316;
+  --retail-dim: #f9731620;
+  --retail-mid: #f9731640;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Outfit', sans-serif;
+  font-weight: 400;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE TEXTURE OVERLAY ── */
+body::after {
+  content:'';
+  position: fixed; inset:0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 999;
+  opacity: 0.4;
+}
+
+/* ── HERO ── */
+.hero {
+  padding: 48px 56px 0;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: 'DATA';
+  position: absolute;
+  right: -20px; top: -30px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 280px; color: #ffffff04;
+  pointer-events: none; user-select: none;
+  line-height: 1;
+}
+
+.hero-eyebrow {
+  font-size: 11px; letter-spacing: 4px;
+  text-transform: uppercase; color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.hero-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(52px, 6vw, 80px);
+  line-height: 0.95; letter-spacing: 1px;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.hero-title span.fin  { color: var(--fin); }
+.hero-title span.health { color: var(--health); }
+.hero-title span.retail { color: var(--retail); }
+
+.hero-sub {
+  font-size: 15px; color: var(--muted); max-width: 520px;
+  line-height: 1.7; margin-top: 14px; margin-bottom: 32px;
+}
+
+/* ── DOMAIN SELECTOR ── */
+.domain-tabs {
+  display: flex; gap: 0;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 50;
+  background: var(--bg);
+  padding: 0 56px;
+}
+
+.dtab {
+  padding: 16px 28px;
+  font-family: 'Outfit', sans-serif;
+  font-size: 13px; font-weight: 600;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  cursor: pointer; border: none; background: transparent;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: all 0.25s;
+  display: flex; align-items: center; gap: 8px;
+}
+.dtab:hover { color: var(--text); }
+.dtab.active-fin   { color: var(--fin);    border-bottom-color: var(--fin); }
+.dtab.active-health{ color: var(--health); border-bottom-color: var(--health); }
+.dtab.active-retail{ color: var(--retail); border-bottom-color: var(--retail); }
+
+.dtab-dot { width: 7px; height: 7px; border-radius: 50%; }
+.fin-dot    { background: var(--fin); }
+.health-dot { background: var(--health); }
+.retail-dot { background: var(--retail); }
+
+/* ── DOMAIN PANELS ── */
+.domain-panel { display: none; padding: 40px 56px 80px; }
+.domain-panel.active { display: block; animation: fadeUp 0.4s ease; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── PANEL HEADER ── */
+.panel-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  margin-bottom: 32px; padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.panel-header-left {}
+.panel-domain-label {
+  font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.panel-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 38px; line-height: 1; letter-spacing: 1px;
+}
+.panel-desc { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.6; max-width: 480px; }
+.panel-header-right {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+}
+
+/* ── KPI ROW ── */
+.kpi-row {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: 1px; background: var(--border);
+  border: 1px solid var(--border); border-radius: 8px;
+  overflow: hidden; margin-bottom: 32px;
+}
+.kpi-cell {
+  background: var(--surface);
+  padding: 18px 20px;
+  transition: background 0.2s;
+  position: relative; overflow: hidden;
+}
+.kpi-cell::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+}
+.kpi-fin .kpi-cell::before    { background: var(--fin); }
+.kpi-health .kpi-cell::before { background: var(--health); }
+.kpi-retail .kpi-cell::before { background: var(--retail); }
+.kpi-cell:hover { background: var(--surface2); }
+.kpi-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.kpi-value { font-family: 'Bebas Neue', sans-serif; font-size: 28px; line-height: 1; letter-spacing: 1px; }
+.kpi-change { font-size: 11px; margin-top: 4px; font-weight: 500; }
+.pos { color: #22c55e; }
+.neg { color: #ef4444; }
+.neu { color: var(--muted); }
+
+/* ── GRID LAYOUTS ── */
+.grid-2   { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.grid-3   { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.grid-13  { display: grid; grid-template-columns: 1fr 2.2fr; gap: 20px; margin-bottom: 20px; }
+.grid-21  { display: grid; grid-template-columns: 2.2fr 1fr; gap: 20px; margin-bottom: 20px; }
+.span-2   { grid-column: span 2; }
+.span-3   { grid-column: span 3; }
+
+/* ── CHART CARDS ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+}
+.card-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.card-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.card-badge {
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 3px;
+  font-weight: 500;
+}
+.badge-fin    { background: var(--fin-dim);    color: var(--fin); }
+.badge-health { background: var(--health-dim); color: var(--health); }
+.badge-retail { background: var(--retail-dim); color: var(--retail); }
+.badge-neu    { background: var(--border);     color: var(--muted); }
+
+.card-body { padding: 18px; }
+canvas { max-height: 220px !important; }
+
+/* ── CANDLESTICK CHART (custom) ── */
+.candle-wrap { position: relative; height: 200px; overflow: hidden; display: flex; align-items: flex-end; gap: 3px; padding: 8px 0; }
+.candle-col { display: flex; flex-direction: column; align-items: center; flex: 1; height: 100%; position: relative; justify-content: flex-end; }
+.candle-wick { position: absolute; width: 1px; }
+.candle-body { width: 70%; min-height: 3px; border-radius: 1px; position: absolute; }
+
+/* ── INSIGHT STRIP ── */
+.insight-strip { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 24px; }
+.insight {
+  padding: 14px 16px; border-radius: 8px;
+  background: var(--surface2); border: 1px solid var(--border2);
+  position: relative; overflow: hidden;
+}
+.insight::before {
+  content: ''; position: absolute;
+  top:0; left:0; bottom:0; width: 3px;
+}
+.insight.fin::before    { background: var(--fin); }
+.insight.health::before { background: var(--health); }
+.insight.retail::before { background: var(--retail); }
+.insight.warn::before   { background: #ef4444; }
+.insight.good::before   { background: #22c55e; }
+.insight-label { font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.insight-text  { font-size: 12px; line-height: 1.6; color: var(--text); }
+.insight-text b { font-weight: 600; }
+.insight.fin b    { color: var(--fin); }
+.insight.health b { color: var(--health); }
+.insight.retail b { color: var(--retail); }
+.insight.warn b   { color: #ef4444; }
+.insight.good b   { color: #22c55e; }
+
+/* ── PREDICTION PANEL ── */
+.prediction-box {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 10px; padding: 20px 24px;
+  margin-bottom: 20px;
+}
+.pred-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 14px;
+}
+.pred-title { font-size: 13px; font-weight: 600; }
+.pred-tag {
+  font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 20px; border: 1px solid;
+}
+.pred-tag.fin    { color: var(--fin);    border-color: var(--fin); }
+.pred-tag.health { color: var(--health); border-color: var(--health); }
+.pred-tag.retail { color: var(--retail); border-color: var(--retail); }
+
+.pred-metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 14px; }
+.pred-metric { text-align: center; padding: 10px; background: var(--surface); border-radius: 6px; border: 1px solid var(--border); }
+.pred-metric-val { font-family: 'Bebas Neue', sans-serif; font-size: 22px; }
+.pred-metric-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+/* Progress bars */
+.prog-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.prog-label { font-size: 11px; color: var(--muted); width: 130px; flex-shrink: 0; }
+.prog-bar-wrap { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 3px; transition: width 1s cubic-bezier(.16,1,.3,1); }
+.prog-val { font-size: 11px; font-weight: 600; width: 40px; text-align: right; flex-shrink: 0; }
+
+/* ── HEATMAP ── */
+.hmap { display: grid; grid-template-columns: repeat(7,1fr); gap: 2px; }
+.hmap-cell {
+  aspect-ratio: 1; border-radius: 2px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 600; cursor: default;
+  transition: transform 0.1s;
+}
+.hmap-cell:hover { transform: scale(1.2); z-index: 5; }
+
+/* ── TABLE ── */
+.data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.data-table th {
+  padding: 8px 12px; text-align: left;
+  border-bottom: 1px solid var(--border2);
+  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--muted); font-weight: 500;
+  background: var(--surface2);
+}
+.data-table td {
+  padding: 9px 12px; border-bottom: 1px solid var(--border);
+  color: var(--text);
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: var(--surface2); }
+.badge-pill {
+  display: inline-block; padding: 2px 8px; border-radius: 10px;
+  font-size: 10px; font-weight: 600;
+}
+.pill-buy    { background:#22c55e22; color:#22c55e; }
+.pill-sell   { background:#ef444422; color:#ef4444; }
+.pill-hold   { background:#f0b42922; color:#f0b429; }
+.pill-high   { background:#ef444422; color:#ef4444; }
+.pill-med    { background:#f0b42922; color:#f0b429; }
+.pill-low    { background:#22c55e22; color:#22c55e; }
+.pill-up     { background:#22c55e22; color:#22c55e; }
+.pill-down   { background:#ef444422; color:#ef4444; }
+
+/* ── SPARKLINES ── */
+.spark { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 20px; }
+.spark-bar { width: 3px; border-radius: 1px; }
+
+/* ── CONCLUSIONS ── */
+.conclusion-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+.conclusion-card {
+  padding: 20px 22px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border2);
+}
+.conclusion-num {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 48px; line-height: 1; opacity: 0.15; margin-bottom: -8px;
+}
+.conclusion-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.conclusion-text { font-size: 12px; color: var(--muted); line-height: 1.7; }
+
+@media(max-width:900px){
+  .hero,.domain-tabs,.domain-panel { padding-left:20px; padding-right:20px; }
+  .kpi-row { grid-template-columns: repeat(3,1fr); }
+  .grid-2,.grid-3,.grid-13,.grid-21,.insight-strip,.conclusion-grid,.pred-metrics { grid-template-columns:1fr; }
+  .span-2,.span-3 { grid-column: auto; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══ HERO ══════════════════════════════════════════════════ -->
+<div class="hero">
+  <div class="hero-eyebrow">Real-World Data Science · End-to-End Analysis</div>
+  <div class="hero-title">
+    <span class="fin">FINANCE</span> ·
+    <span class="health">HEALTH</span> ·
+    <span class="retail">RETAIL</span>
+  </div>
+  <div class="hero-sub">
+    Three industry datasets. Complete pipelines from raw data to predictive insights —
+    stock market analysis, patient risk stratification, and retail sales forecasting.
+  </div>
+</div>
+
+<!-- ══ DOMAIN TABS ════════════════════════════════════════════ -->
+<nav class="domain-tabs">
+  <button class="dtab active-fin"    onclick="showDomain('fin',this)">
+    <span class="dtab-dot fin-dot"></span>Finance · Stocks
+  </button>
+  <button class="dtab"               onclick="showDomain('health',this)">
+    <span class="dtab-dot health-dot"></span>Health · Patients
+  </button>
+  <button class="dtab"               onclick="showDomain('retail',this)">
+    <span class="dtab-dot retail-dot"></span>Retail · Sales
+  </button>
+</nav>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!--  FINANCE PANEL                                            -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="domain-panel active" id="panel-fin">
+
+  <div class="panel-header">
+    <div class="panel-header-left">
+      <div class="panel-domain-label" style="color:var(--fin)">Domain: Finance</div>
+      <div class="panel-title" style="color:var(--text)">Stock Market<br>Price Analysis</div>
+      <div class="panel-desc">S&amp;P 500 constituents · 12-month OHLCV dataset · Trend detection, volatility analysis &amp; ML-driven buy/sell signal prediction</div>
+    </div>
+    <div class="panel-header-right">
+      <span style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)">Simulated Dataset</span>
+      <span style="font-size:11px;color:var(--fin)">252 Trading Days · 8 Stocks · 2,016 Records</span>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-row kpi-fin">
+    <div class="kpi-cell">
+      <div class="kpi-label">Portfolio Return</div>
+      <div class="kpi-value" style="color:var(--fin)">+24.7%</div>
+      <div class="kpi-change pos">↑ vs S&P +18.4%</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Sharpe Ratio</div>
+      <div class="kpi-value" style="color:var(--fin)">1.84</div>
+      <div class="kpi-change pos">Risk-adjusted outperform</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Max Drawdown</div>
+      <div class="kpi-value" style="color:var(--fin)">-11.3%</div>
+      <div class="kpi-change neu">Peak-to-trough</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Volatility (σ)</div>
+      <div class="kpi-value" style="color:var(--fin)">18.6%</div>
+      <div class="kpi-change neu">Annualized</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Signal Accuracy</div>
+      <div class="kpi-value" style="color:var(--fin)">71.2%</div>
+      <div class="kpi-change pos">Random Forest model</div>
+    </div>
+  </div>
+
+  <div class="insight-strip">
+    <div class="insight fin">
+      <div class="insight-label">Price Trend</div>
+      <div class="insight-text">Tech sector led gains with <b>+31.4%</b> avg return. MACD crossover identified 18 high-confidence entry points.</div>
+    </div>
+    <div class="insight warn">
+      <div class="insight-label">Risk Flag</div>
+      <div class="insight-text">Elevated volatility cluster detected in <b>weeks 28–34</b>. VIX spike correlated with −8.2% drawdown event.</div>
+    </div>
+    <div class="insight good">
+      <div class="insight-label">Model Signal</div>
+      <div class="insight-text">RF classifier achieves <b>71.2% accuracy</b> on buy/hold/sell prediction using RSI, MACD, Bollinger features.</div>
+    </div>
+  </div>
+
+  <!-- Charts Row 1 -->
+  <div class="grid-21">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Portfolio Price Index — 12 Months</span>
+        <span class="card-badge badge-fin">OHLCV</span>
+      </div>
+      <div class="card-body"><canvas id="priceLineChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Sector Allocation</span>
+        <span class="card-badge badge-fin">WEIGHTS</span>
+      </div>
+      <div class="card-body"><canvas id="sectorPieChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Charts Row 2 -->
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">30-Day Volatility</span>
+        <span class="card-badge badge-fin">σ ROLLING</span>
+      </div>
+      <div class="card-body"><canvas id="volChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">RSI Indicator</span>
+        <span class="card-badge badge-fin">MOMENTUM</span>
+      </div>
+      <div class="card-body"><canvas id="rsiChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Daily Volume (M)</span>
+        <span class="card-badge badge-fin">VOLUME</span>
+      </div>
+      <div class="card-body"><canvas id="volumeChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Prediction Model -->
+  <div class="prediction-box">
+    <div class="pred-header">
+      <span class="pred-title">ML Signal Prediction — Random Forest Classifier</span>
+      <span class="pred-tag fin">TRAINED MODEL</span>
+    </div>
+    <div class="pred-metrics">
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--fin)">71.2%</div><div class="pred-metric-lbl">Accuracy</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--fin)">0.694</div><div class="pred-metric-lbl">F1 Score</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--fin)">0.88</div><div class="pred-metric-lbl">AUC-ROC</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--fin)">0.23</div><div class="pred-metric-lbl">Log Loss</div></div>
+    </div>
+    <div>
+      <div class="prog-row"><span class="prog-label">RSI (14-day)</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:82%;background:var(--fin)"></div></div><span class="prog-val" style="color:var(--fin)">0.82</span></div>
+      <div class="prog-row"><span class="prog-label">MACD Signal</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:74%;background:var(--fin)"></div></div><span class="prog-val" style="color:var(--fin)">0.74</span></div>
+      <div class="prog-row"><span class="prog-label">Bollinger Width</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:61%;background:var(--fin)"></div></div><span class="prog-val" style="color:var(--fin)">0.61</span></div>
+      <div class="prog-row"><span class="prog-label">Volume Ratio</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:48%;background:var(--fin)"></div></div><span class="prog-val" style="color:var(--fin)">0.48</span></div>
+      <div class="prog-row"><span class="prog-label">Price Momentum</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:39%;background:var(--fin)"></div></div><span class="prog-val" style="color:var(--fin)">0.39</span></div>
+    </div>
+  </div>
+
+  <!-- Signal Table -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Latest Trading Signals — Model Output</span>
+      <span class="card-badge badge-fin">LIVE SIGNALS</span>
+    </div>
+    <div class="card-body" style="padding:0">
+      <table class="data-table">
+        <thead><tr><th>Stock</th><th>Close</th><th>RSI</th><th>MACD</th><th>Signal</th><th>Confidence</th><th>30d Trend</th></tr></thead>
+        <tbody>
+          <tr><td><b>AAPL</b></td><td>$189.42</td><td>62.4</td><td>+1.28</td><td><span class="badge-pill pill-buy">BUY</span></td><td>84%</td><td><span class="spark" id="sp1"></span></td></tr>
+          <tr><td><b>MSFT</b></td><td>$412.80</td><td>71.2</td><td>+2.41</td><td><span class="badge-pill pill-buy">BUY</span></td><td>78%</td><td><span class="spark" id="sp2"></span></td></tr>
+          <tr><td><b>GOOGL</b></td><td>$174.55</td><td>44.8</td><td>-0.62</td><td><span class="badge-pill pill-hold">HOLD</span></td><td>61%</td><td><span class="spark" id="sp3"></span></td></tr>
+          <tr><td><b>AMZN</b></td><td>$198.12</td><td>38.1</td><td>-1.84</td><td><span class="badge-pill pill-sell">SELL</span></td><td>70%</td><td><span class="spark" id="sp4"></span></td></tr>
+          <tr><td><b>NVDA</b></td><td>$876.40</td><td>78.9</td><td>+4.22</td><td><span class="badge-pill pill-buy">BUY</span></td><td>91%</td><td><span class="spark" id="sp5"></span></td></tr>
+          <tr><td><b>META</b></td><td>$521.30</td><td>55.3</td><td>+0.44</td><td><span class="badge-pill pill-hold">HOLD</span></td><td>57%</td><td><span class="spark" id="sp6"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!--  HEALTH PANEL                                             -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="domain-panel" id="panel-health">
+
+  <div class="panel-header">
+    <div class="panel-header-left">
+      <div class="panel-domain-label" style="color:var(--health)">Domain: Healthcare</div>
+      <div class="panel-title" style="color:var(--text)">Patient Risk<br>Stratification</div>
+      <div class="panel-desc">Anonymized clinical dataset · 4,200 patients · Diabetic readmission prediction using vitals, labs &amp; demographics</div>
+    </div>
+    <div class="panel-header-right">
+      <span style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)">Simulated Dataset</span>
+      <span style="font-size:11px;color:var(--health)">4,200 Patients · 18 Features · 3 Risk Tiers</span>
+    </div>
+  </div>
+
+  <div class="kpi-row kpi-health">
+    <div class="kpi-cell">
+      <div class="kpi-label">High-Risk Patients</div>
+      <div class="kpi-value" style="color:var(--health)">23.4%</div>
+      <div class="kpi-change neg">↑ 2.8pp vs last yr</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">30-Day Readmission</div>
+      <div class="kpi-value" style="color:var(--health)">14.7%</div>
+      <div class="kpi-change neg">Above 12% target</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Avg HbA1c</div>
+      <div class="kpi-value" style="color:var(--health)">7.82</div>
+      <div class="kpi-change neu">Target: &lt;7.0</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Model Sensitivity</div>
+      <div class="kpi-value" style="color:var(--health)">88.4%</div>
+      <div class="kpi-change pos">High-risk recall</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">AUC-ROC</div>
+      <div class="kpi-value" style="color:var(--health)">0.913</div>
+      <div class="kpi-change pos">XGBoost model</div>
+    </div>
+  </div>
+
+  <div class="insight-strip">
+    <div class="insight health">
+      <div class="insight-label">Top Predictor</div>
+      <div class="insight-text"><b>HbA1c ≥ 9.0</b> increases 30-day readmission risk by 3.4× — strongest single feature in the model.</div>
+    </div>
+    <div class="insight warn">
+      <div class="insight-label">Age Cluster</div>
+      <div class="insight-text">Patients aged <b>65–79</b> account for 41% of readmissions despite being 28% of the dataset.</div>
+    </div>
+    <div class="insight good">
+      <div class="insight-label">Intervention Signal</div>
+      <div class="insight-text">Patients flagged by model and given follow-up calls showed <b>34% lower</b> actual readmission rate.</div>
+    </div>
+  </div>
+
+  <div class="grid-21">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Risk Score Distribution by Age Group</span>
+        <span class="card-badge badge-health">STRATIFIED</span>
+      </div>
+      <div class="card-body"><canvas id="riskAgeChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Readmission by Diagnosis</span>
+        <span class="card-badge badge-health">RATE %</span>
+      </div>
+      <div class="card-body"><canvas id="diagChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">HbA1c Distribution</span>
+        <span class="card-badge badge-health">LAB VALUES</span>
+      </div>
+      <div class="card-body"><canvas id="hba1cChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">BMI vs Risk Score</span>
+        <span class="card-badge badge-health">SCATTER</span>
+      </div>
+      <div class="card-body"><canvas id="bmiScatter"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Comorbidity Frequency</span>
+        <span class="card-badge badge-health">COUNTS</span>
+      </div>
+      <div class="card-body"><canvas id="comorChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Model -->
+  <div class="prediction-box">
+    <div class="pred-header">
+      <span class="pred-title">Readmission Risk Model — XGBoost Gradient Boosting</span>
+      <span class="pred-tag health">CLINICAL MODEL</span>
+    </div>
+    <div class="pred-metrics">
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--health)">88.4%</div><div class="pred-metric-lbl">Sensitivity</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--health)">79.2%</div><div class="pred-metric-lbl">Specificity</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--health)">0.913</div><div class="pred-metric-lbl">AUC-ROC</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--health)">82.1%</div><div class="pred-metric-lbl">Accuracy</div></div>
+    </div>
+    <div>
+      <div class="prog-row"><span class="prog-label">HbA1c Level</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:91%;background:var(--health)"></div></div><span class="prog-val" style="color:var(--health)">0.91</span></div>
+      <div class="prog-row"><span class="prog-label">Prior Admissions</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:84%;background:var(--health)"></div></div><span class="prog-val" style="color:var(--health)">0.84</span></div>
+      <div class="prog-row"><span class="prog-label">Age</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:72%;background:var(--health)"></div></div><span class="prog-val" style="color:var(--health)">0.72</span></div>
+      <div class="prog-row"><span class="prog-label">BMI</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:58%;background:var(--health)"></div></div><span class="prog-val" style="color:var(--health)">0.58</span></div>
+      <div class="prog-row"><span class="prog-label">Medications Count</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:44%;background:var(--health)"></div></div><span class="prog-val" style="color:var(--health)">0.44</span></div>
+    </div>
+  </div>
+
+  <!-- Patient Table -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Sample Patient Risk Assessments</span>
+      <span class="card-badge badge-health">TOP RECORDS</span>
+    </div>
+    <div class="card-body" style="padding:0">
+      <table class="data-table">
+        <thead><tr><th>Patient ID</th><th>Age</th><th>HbA1c</th><th>BMI</th><th>Prior Admits</th><th>Risk Score</th><th>Risk Tier</th></tr></thead>
+        <tbody>
+          <tr><td>PT-0041</td><td>72</td><td>9.8</td><td>34.2</td><td>3</td><td>0.91</td><td><span class="badge-pill pill-high">HIGH</span></td></tr>
+          <tr><td>PT-0118</td><td>68</td><td>8.4</td><td>31.0</td><td>2</td><td>0.74</td><td><span class="badge-pill pill-high">HIGH</span></td></tr>
+          <tr><td>PT-0234</td><td>55</td><td>7.6</td><td>27.8</td><td>1</td><td>0.51</td><td><span class="badge-pill pill-med">MEDIUM</span></td></tr>
+          <tr><td>PT-0389</td><td>44</td><td>6.9</td><td>24.1</td><td>0</td><td>0.22</td><td><span class="badge-pill pill-low">LOW</span></td></tr>
+          <tr><td>PT-0502</td><td>79</td><td>10.2</td><td>36.7</td><td>4</td><td>0.96</td><td><span class="badge-pill pill-high">HIGH</span></td></tr>
+          <tr><td>PT-0611</td><td>61</td><td>7.1</td><td>29.3</td><td>1</td><td>0.43</td><td><span class="badge-pill pill-med">MEDIUM</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<!--  RETAIL PANEL                                             -->
+<!-- ══════════════════════════════════════════════════════════ -->
+<div class="domain-panel" id="panel-retail">
+
+  <div class="panel-header">
+    <div class="panel-header-left">
+      <div class="panel-domain-label" style="color:var(--retail)">Domain: Retail</div>
+      <div class="panel-title" style="color:var(--text)">Sales Forecasting<br>&amp; Basket Analysis</div>
+      <div class="panel-desc">Multi-store retail chain · 18 months of transaction data · Demand forecasting, category trends &amp; customer segmentation</div>
+    </div>
+    <div class="panel-header-right">
+      <span style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)">Simulated Dataset</span>
+      <span style="font-size:11px;color:var(--retail)">127K Transactions · 12 Stores · 8 Categories</span>
+    </div>
+  </div>
+
+  <div class="kpi-row kpi-retail">
+    <div class="kpi-cell">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value" style="color:var(--retail)">$8.4M</div>
+      <div class="kpi-change pos">↑ 14.2% YoY</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value" style="color:var(--retail)">$66.3</div>
+      <div class="kpi-change pos">↑ $4.80 vs prior</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Basket Size</div>
+      <div class="kpi-value" style="color:var(--retail)">4.2</div>
+      <div class="kpi-change neu">Items per transaction</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Forecast MAPE</div>
+      <div class="kpi-value" style="color:var(--retail)">6.8%</div>
+      <div class="kpi-change pos">Prophet model</div>
+    </div>
+    <div class="kpi-cell">
+      <div class="kpi-label">Top Category</div>
+      <div class="kpi-value" style="color:var(--retail)">Electronics</div>
+      <div class="kpi-change pos">31% of revenue</div>
+    </div>
+  </div>
+
+  <div class="insight-strip">
+    <div class="insight retail">
+      <div class="insight-label">Seasonality</div>
+      <div class="insight-text">Sales peak <b>+42% in November–December</b>. Weekly pattern: Saturdays drive 24% of weekly volume.</div>
+    </div>
+    <div class="insight warn">
+      <div class="insight-label">Inventory Risk</div>
+      <div class="insight-text"><b>Electronics stockouts</b> in 3 stores during Q4 cost an estimated $84K in lost revenue opportunities.</div>
+    </div>
+    <div class="insight good">
+      <div class="insight-label">Cross-Sell</div>
+      <div class="insight-text">Apriori analysis found <b>Electronics → Accessories</b> at support 0.18, confidence 0.74 — prime bundle target.</div>
+    </div>
+  </div>
+
+  <div class="grid-21">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Monthly Revenue — Actual vs Forecast</span>
+        <span class="card-badge badge-retail">PROPHET</span>
+      </div>
+      <div class="card-body"><canvas id="salesForecastChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Revenue by Category</span>
+        <span class="card-badge badge-retail">SHARE</span>
+      </div>
+      <div class="card-body"><canvas id="catPieChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Weekly Sales Pattern</span>
+        <span class="card-badge badge-retail">DOW</span>
+      </div>
+      <div class="card-body"><canvas id="dowChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Customer Segments (RFM)</span>
+        <span class="card-badge badge-retail">CLUSTERS</span>
+      </div>
+      <div class="card-body"><canvas id="rfmChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">Category Growth vs Prior</span>
+        <span class="card-badge badge-retail">YoY %</span>
+      </div>
+      <div class="card-body"><canvas id="catGrowthChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Sales Heatmap -->
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-head">
+      <span class="card-title">Sales Heatmap — Day of Week × Month</span>
+      <span class="card-badge badge-retail">HEATMAP</span>
+    </div>
+    <div class="card-body">
+      <div style="display:flex;gap:16px;align-items:flex-start">
+        <div style="display:flex;flex-direction:column;gap:2px;padding-top:24px">
+          <div style="font-size:10px;color:var(--muted);height:28px;display:flex;align-items:center">Mon</div>
+          <div style="font-size:10px;color:var(--muted);height:28px;display:flex;align-items:center">Tue</div>
+          <div style="font-size:10px;color:var(--muted);height:28px;display:flex;align-items:center">Wed</div>
+          <div style="font-size:10px;color:var(--muted);height:28px;display:flex;align-items:center">Thu</div>
+          <div style="font-size:10px;color:var(--muted);height:28px;display:flex;align-items:center">Fri</div>
+          <div style="font-size:10px;color:var(--muted);height:28px;display:flex;align-items:center">Sat</div>
+          <div style="font-size:10px;color:var(--muted);height:28px;display:flex;align-items:center">Sun</div>
+        </div>
+        <div style="flex:1">
+          <div style="display:grid;grid-template-columns:repeat(18,1fr);gap:2px;margin-bottom:4px">
+            <div></div>
+            ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun'].map(m=>`<div style="font-size:9px;color:var(--muted);text-align:center">${m}</div>`).join('')}
+          </div>
+          <div id="salesHeatmap"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Prediction Model -->
+  <div class="prediction-box">
+    <div class="pred-header">
+      <span class="pred-title">Demand Forecasting — Prophet + XGBoost Hybrid</span>
+      <span class="pred-tag retail">FORECAST MODEL</span>
+    </div>
+    <div class="pred-metrics">
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--retail)">6.8%</div><div class="pred-metric-lbl">MAPE</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--retail)">$2,840</div><div class="pred-metric-lbl">RMSE</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--retail)">0.947</div><div class="pred-metric-lbl">R² Score</div></div>
+      <div class="pred-metric"><div class="pred-metric-val" style="color:var(--retail)">±5.2%</div><div class="pred-metric-lbl">90% CI Width</div></div>
+    </div>
+    <div>
+      <div class="prog-row"><span class="prog-label">Seasonality</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:88%;background:var(--retail)"></div></div><span class="prog-val" style="color:var(--retail)">0.88</span></div>
+      <div class="prog-row"><span class="prog-label">Day-of-Week</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:76%;background:var(--retail)"></div></div><span class="prog-val" style="color:var(--retail)">0.76</span></div>
+      <div class="prog-row"><span class="prog-label">Promotions</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:68%;background:var(--retail)"></div></div><span class="prog-val" style="color:var(--retail)">0.68</span></div>
+      <div class="prog-row"><span class="prog-label">Trend Component</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:52%;background:var(--retail)"></div></div><span class="prog-val" style="color:var(--retail)">0.52</span></div>
+      <div class="prog-row"><span class="prog-label">Holiday Effect</span><div class="prog-bar-wrap"><div class="prog-fill" style="width:41%;background:var(--retail)"></div></div><span class="prog-val" style="color:var(--retail)">0.41</span></div>
+    </div>
+  </div>
+
+  <!-- Store Table -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Store Performance Summary</span>
+      <span class="card-badge badge-retail">12 STORES</span>
+    </div>
+    <div class="card-body" style="padding:0">
+      <table class="data-table">
+        <thead><tr><th>Store</th><th>Region</th><th>Revenue</th><th>AOV</th><th>Transactions</th><th>YoY Growth</th><th>Trend</th></tr></thead>
+        <tbody>
+          <tr><td><b>Store-01</b></td><td>North</td><td>$924K</td><td>$72.4</td><td>12,764</td><td><span class="badge-pill pill-up">+18.4%</span></td><td><span class="spark" id="rsp1"></span></td></tr>
+          <tr><td><b>Store-04</b></td><td>South</td><td>$812K</td><td>$68.1</td><td>11,923</td><td><span class="badge-pill pill-up">+12.1%</span></td><td><span class="spark" id="rsp2"></span></td></tr>
+          <tr><td><b>Store-07</b></td><td>East</td><td>$761K</td><td>$64.8</td><td>11,744</td><td><span class="badge-pill pill-up">+9.8%</span></td><td><span class="spark" id="rsp3"></span></td></tr>
+          <tr><td><b>Store-09</b></td><td>West</td><td>$698K</td><td>$61.2</td><td>11,405</td><td><span class="badge-pill pill-down">−2.3%</span></td><td><span class="spark" id="rsp4"></span></td></tr>
+          <tr><td><b>Store-11</b></td><td>Central</td><td>$644K</td><td>$59.7</td><td>10,788</td><td><span class="badge-pill pill-up">+6.7%</span></td><td><span class="spark" id="rsp5"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ -->
+<script>
+// ── UTILS ─────────────────────────────────────────────────
+function rand(a,b){ return Math.random()*(b-a)+a; }
+function norm(m,s){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return m+s*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function clamp(v,lo,hi){ return Math.max(lo,Math.min(hi,v)); }
+
+const FONT = { family:"'Outfit', sans-serif", size:11 };
+const G = '#1f233080';
+Chart.defaults.font = FONT;
+Chart.defaults.color = '#5a6480';
+Chart.defaults.plugins.legend.labels.font = FONT;
+Chart.defaults.plugins.legend.labels.boxWidth = 10;
+Chart.defaults.plugins.legend.labels.padding = 14;
+
+function axes(xl='',yl=''){
+  return {
+    x:{ grid:{color:G}, ticks:{font:FONT,color:'#5a6480'}, title: xl?{display:true,text:xl,color:'#5a6480',font:{size:10}}:{} },
+    y:{ grid:{color:G}, ticks:{font:FONT,color:'#5a6480'}, title: yl?{display:true,text:yl,color:'#5a6480',font:{size:10}}:{} }
+  };
+}
+
+// ── DOMAIN SWITCHING ──────────────────────────────────────
+function showDomain(d, btn) {
+  document.querySelectorAll('.domain-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.dtab').forEach(b=>{ b.className='dtab'; });
+  document.getElementById('panel-'+d).classList.add('active');
+  btn.classList.add('active-'+d);
+}
+
+// ── SPARKLINES ────────────────────────────────────────────
+function makeSpark(id, data, color) {
+  const el = document.getElementById(id); if(!el) return;
+  const max = Math.max(...data);
+  data.forEach(v=>{
+    const b=document.createElement('div');
+    b.className='spark-bar';
+    b.style.height = clamp((v/max)*18,2,20)+'px';
+    b.style.background = color;
+    b.style.opacity = 0.4+0.6*(v/max);
+    el.appendChild(b);
+  });
+}
+const finColor='#f0b429', hlColor='#2dd4bf', rtColor='#f97316';
+
+// Stock sparklines
+makeSpark('sp1',[140,148,155,162,170,178,182,189],finColor);
+makeSpark('sp2',[380,392,405,398,410,418,415,413],finColor);
+makeSpark('sp3',[165,168,172,170,175,172,174,175],finColor);
+makeSpark('sp4',[210,205,200,198,195,192,195,198],'#ef4444');
+makeSpark('sp5',[600,650,700,720,780,810,850,876],finColor);
+makeSpark('sp6',[480,495,510,505,518,515,520,521],finColor);
+
+// Retail store sparklines
+makeSpark('rsp1',[68,72,76,80,85,88,92,96],rtColor);
+makeSpark('rsp2',[60,65,68,72,74,76,78,81],rtColor);
+makeSpark('rsp3',[58,62,64,66,68,70,72,74],rtColor);
+makeSpark('rsp4',[72,70,68,65,62,60,63,61],'#ef4444');
+makeSpark('rsp5',[55,58,60,62,64,64,65,66],rtColor);
+
+// ── FINANCE CHARTS ────────────────────────────────────────
+(()=>{
+  // Price line
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
+  const base=100, prices=[100];
+  for(let i=1;i<months.length;i++) prices.push(clamp(prices[i-1]+norm(1.8,4.2),60,160));
+  const bench=[100];
+  for(let i=1;i<months.length;i++) bench.push(clamp(bench[i-1]+norm(1.4,3.8),60,150));
+
+  new Chart(document.getElementById('priceLineChart'),{
+    type:'line',
+    data:{labels:months,datasets:[
+      {label:'Portfolio',data:prices,borderColor:finColor,backgroundColor:finColor+'18',tension:0.4,fill:true,pointRadius:2,borderWidth:2.5},
+      {label:'S&P 500',data:bench,borderColor:'#5a6480',backgroundColor:'transparent',tension:0.4,fill:false,pointRadius:0,borderWidth:1.5,borderDash:[5,4]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'top'}},scales:axes('','Index (Base=100)')}
+  });
+
+  // Sector pie
+  new Chart(document.getElementById('sectorPieChart'),{
+    type:'doughnut',
+    data:{
+      labels:['Tech','Finance','Health','Energy','Consumer','Utilities'],
+      datasets:[{data:[38,22,16,12,8,4],backgroundColor:['#f0b429','#2dd4bf','#f97316','#a78bfa','#34d399','#60a5fa'],borderWidth:0,hoverOffset:8}]
+    },
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom'}},cutout:'65%'}
+  });
+
+  // Volatility
+  const volData = months.map(()=>clamp(norm(18,6),5,45));
+  new Chart(document.getElementById('volChart'),{
+    type:'line',
+    data:{labels:months,datasets:[{label:'30d Volatility %',data:volData,borderColor:finColor,backgroundColor:finColor+'22',tension:0.4,fill:true,pointRadius:0,borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:axes('','Volatility %')}
+  });
+
+  // RSI
+  const rsiData = months.map(()=>clamp(norm(52,18),10,90));
+  new Chart(document.getElementById('rsiChart'),{
+    type:'line',
+    data:{labels:months,datasets:[
+      {label:'RSI',data:rsiData,borderColor:finColor,backgroundColor:'transparent',tension:0.4,pointRadius:0,borderWidth:2},
+      {label:'Overbought (70)',data:months.map(()=>70),borderColor:'#ef4444',borderDash:[4,4],pointRadius:0,borderWidth:1},
+      {label:'Oversold (30)',data:months.map(()=>30),borderColor:'#22c55e',borderDash:[4,4],pointRadius:0,borderWidth:1}
+    ]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:{...axes('','RSI'),y:{...axes().y,min:0,max:100}}}
+  });
+
+  // Volume
+  const volBar = months.map(()=>clamp(norm(42,12),15,80));
+  new Chart(document.getElementById('volumeChart'),{
+    type:'bar',
+    data:{labels:months,datasets:[{label:'Volume (M)',data:volBar,backgroundColor:finColor+'66',borderRadius:3,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:axes('','Volume (M)')}
+  });
+})();
+
+// ── HEALTH CHARTS ────────────────────────────────────────
+(()=>{
+  const ageGroups=['18–34','35–49','50–64','65–79','80+'];
+  new Chart(document.getElementById('riskAgeChart'),{
+    type:'bar',
+    data:{labels:ageGroups,datasets:[
+      {label:'Low Risk',data:[68,52,38,24,14],backgroundColor:'#22c55e55',borderRadius:2,borderSkipped:false},
+      {label:'Med Risk',data:[24,30,35,34,28],backgroundColor:'#f0b42955',borderRadius:2,borderSkipped:false},
+      {label:'High Risk',data:[8,18,27,42,58],backgroundColor:'#ef444455',borderRadius:2,borderSkipped:false}
+    ]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'top'}},scales:{...axes('Age Group','%'),x:{stacked:false},y:{stacked:false,max:100}}}
+  });
+
+  new Chart(document.getElementById('diagChart'),{
+    type:'bar',
+    data:{labels:['Diabetes','Hypertension','Heart Dis.','COPD','Obesity','Renal'],
+      datasets:[{label:'Readmission Rate %',data:[22.4,16.8,28.1,19.4,14.2,31.7],backgroundColor:hlColor+'88',borderRadius:3,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:axes('','Rate %')}
+  });
+
+  const hba1cBins=['<6.5','6.5–7.0','7.0–7.5','7.5–8.0','8.0–9.0','9.0–10','≥10'];
+  new Chart(document.getElementById('hba1cChart'),{
+    type:'bar',
+    data:{labels:hba1cBins,datasets:[{label:'Patients',data:[420,580,820,740,640,420,280],backgroundColor:hba1cBins.map((_,i)=>i<2?'#22c55e55':i<4?'#f0b42966':'#ef444455'),borderRadius:2,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:axes('HbA1c','Patients')}
+  });
+
+  const bmiPts = Array.from({length:120},()=>{
+    const bmi=clamp(norm(28,6),16,50);
+    const risk=clamp(0.05+bmi*0.012+norm(0,0.15),0,1);
+    return {x:+bmi.toFixed(1),y:+risk.toFixed(2)};
+  });
+  new Chart(document.getElementById('bmiScatter'),{
+    type:'scatter',
+    data:{datasets:[{label:'Patient',data:bmiPts,backgroundColor:hlColor+'55',borderColor:hlColor,borderWidth:1,pointRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:axes('BMI','Risk Score')}
+  });
+
+  new Chart(document.getElementById('comorChart'),{
+    type:'bar',
+    data:{labels:['Hypertension','Obesity','Neuropathy','Retinopathy','Nephropathy','Depression'],
+      datasets:[{label:'% Patients',data:[58,42,34,28,22,18],backgroundColor:hlColor+'66',borderRadius:3,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:axes('%','')}
+  });
+})();
+
+// ── RETAIL CHARTS ────────────────────────────────────────
+(()=>{
+  const months18=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun'];
+  const seasonal=[0.82,0.78,0.88,0.92,0.95,0.90,0.88,0.86,0.94,1.02,1.42,1.58,0.84,0.80,0.90,0.94,0.97,0.92];
+  const actual = seasonal.map((s,i)=>Math.round(s*420000+norm(0,18000)));
+  const forecast = seasonal.map((s,i)=>Math.round(s*420000+norm(0,8000)));
+  const upper = forecast.map(v=>Math.round(v*1.052));
+  const lower = forecast.map(v=>Math.round(v*0.948));
+
+  new Chart(document.getElementById('salesForecastChart'),{
+    type:'line',
+    data:{labels:months18,datasets:[
+      {label:'Actual',data:actual,borderColor:rtColor,backgroundColor:'transparent',tension:0.4,pointRadius:3,borderWidth:2.5},
+      {label:'Forecast',data:forecast,borderColor:'#ffffff60',backgroundColor:'#f9731618',tension:0.4,fill:false,pointRadius:0,borderWidth:1.5,borderDash:[5,3]},
+      {label:'90% CI Upper',data:upper,borderColor:'transparent',backgroundColor:'#f9731612',fill:'+1',pointRadius:0,borderWidth:0},
+      {label:'90% CI Lower',data:lower,borderColor:'transparent',backgroundColor:'#f9731612',fill:false,pointRadius:0,borderWidth:0}
+    ]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'top'}},scales:axes('','Revenue ($)')}
+  });
+
+  new Chart(document.getElementById('catPieChart'),{
+    type:'doughnut',
+    data:{
+      labels:['Electronics','Apparel','Grocery','Home','Sports','Beauty','Toys','Other'],
+      datasets:[{data:[31,18,14,12,9,7,5,4],backgroundColor:['#f97316','#f0b429','#2dd4bf','#a78bfa','#34d399','#f472b6','#60a5fa','#94a3b8'],borderWidth:0,hoverOffset:8}]
+    },
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom'}},cutout:'60%'}
+  });
+
+  new Chart(document.getElementById('dowChart'),{
+    type:'bar',
+    data:{labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+      datasets:[{label:'Avg Daily Sales ($K)',data:[58,64,67,72,88,112,78],backgroundColor:['#f97316','#f97316','#f97316','#f97316','#f0b429','#f97316','#2dd4bf'],borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:axes('','Sales ($K)')}
+  });
+
+  new Chart(document.getElementById('rfmChart'),{
+    type:'doughnut',
+    data:{
+      labels:['Champions','Loyal','Promising','At-Risk','Lost'],
+      datasets:[{data:[18,24,28,20,10],backgroundColor:['#f97316','#f0b429','#2dd4bf','#a78bfa','#5a6480'],borderWidth:0,hoverOffset:6}]
+    },
+    options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{position:'bottom'}},cutout:'55%'}
+  });
+
+  const cats=['Electronics','Apparel','Grocery','Home','Sports','Beauty','Toys'];
+  const growth=[+18.4,+12.1,-2.8,+8.2,+21.4,+6.7,-5.1];
+  new Chart(document.getElementById('catGrowthChart'),{
+    type:'bar',
+    data:{labels:cats,datasets:[{label:'YoY Growth %',data:growth,backgroundColor:growth.map(v=>v>=0?rtColor+'99':'#ef444499'),borderRadius:3,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:true,plugins:{legend:{display:false}},scales:axes('%','')}
+  });
+
+  // Heatmap
+  const hm = document.getElementById('salesHeatmap');
+  const days=7, cols=18;
+  for(let d=0;d<days;d++){
+    const row=document.createElement('div');
+    row.style.cssText='display:grid;grid-template-columns:repeat(18,1fr);gap:2px;margin-bottom:2px';
+    for(let m=0;m<cols;m++){
+      const isSat=(d===5), isNov=(m===10||m===11);
+      const base=d<5?0.7:d===5?1.0:0.85;
+      const seasonal=isNov?1.5:m===0||m===12?0.75:1.0;
+      const val=clamp(base*seasonal+rand(-0.1,0.1),0.2,1.6);
+      const intensity=val/1.6;
+      const cell=document.createElement('div');
+      cell.className='hmap-cell';
+      cell.style.cssText=`height:28px;background:rgba(249,115,22,${clamp(intensity*0.85+0.05,0.05,0.95)});border-radius:2px`;
+      cell.title=`${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][d]} M${m+1}: ~$${Math.round(val*48)}K`;
+      row.appendChild(cell);
+    }
+    hm.appendChild(row);
+  }
+})();
+</script>
+</body>
+</html>
